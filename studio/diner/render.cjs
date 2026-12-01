@@ -5,7 +5,7 @@ const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
 const { execFileSync } = require('child_process');
 
-const ROOT = __dirname, OUT = path.resolve(process.argv[2] || path.join(ROOT, 'frames'));
+const ROOT = process.env.ROOT ? path.resolve(process.env.ROOT) : __dirname, OUT = path.resolve(process.argv[2] || path.join(ROOT, 'frames'));
 const FPS = 30, DUR = +(process.env.DUR || 5), PAGE = process.env.PAGE || 'index.html';
 const [VW, VH] = (process.env.SIZE || '1920x1080').split('x').map(Number);
 const list = process.argv[3] ? process.argv[3].split(',').map(Number) : [...Array(FPS * DUR).keys()];
