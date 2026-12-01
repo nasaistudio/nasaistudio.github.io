@@ -6,7 +6,8 @@ const http = require('http'), fs = require('fs'), path = require('path');
 const { execFileSync } = require('child_process');
 
 const ROOT = __dirname, OUT = path.resolve(process.argv[2] || path.join(ROOT, 'frames'));
-const FPS = 30, DUR = 5;
+const FPS = 30, DUR = +(process.env.DUR || 5), PAGE = process.env.PAGE || 'index.html';
+const [VW, VH] = (process.env.SIZE || '1920x1080').split('x').map(Number);
 const list = process.argv[3] ? process.argv[3].split(',').map(Number) : [...Array(FPS * DUR).keys()];
 
 (async () => {
@@ -18,14 +19,14 @@ const list = process.argv[3] ? process.argv[3].split(',').map(Number) : [...Arra
   }).listen(0);
   const port = srv.address().port;
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-  const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
+  const page = await browser.newPage({ viewport: { width: VW, height: VH } });
   page.on('pageerror', e => console.error('pageerror', e.message));
   page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') console.error('console', m.text()); });
   if (process.env.THREE_DIR) await page.route('https://cdn.jsdelivr.net/npm/three@0.170.0/**', r => {
     const p = new URL(r.request().url()).pathname.replace('/npm/three@0.170.0/', '');
     r.fulfill({ path: path.join(process.env.THREE_DIR, p), contentType: 'application/javascript', headers: { 'access-control-allow-origin': '*' } });
   });
-  await page.goto(`http://127.0.0.1:${port}/index.html?render${process.env.CAM ? '&cam=' + process.env.CAM : ''}`);
+  await page.goto(`http://127.0.0.1:${port}/${PAGE}?render${process.env.CAM ? '&cam=' + process.env.CAM : ''}`);
   await page.waitForFunction(() => window.ready, null, { timeout: 120000 });
   for (const i of list) {
     const t0 = Date.now();
@@ -35,7 +36,7 @@ const list = process.argv[3] ? process.argv[3].split(',').map(Number) : [...Arra
   }
   await browser.close(); srv.close();
   if (!process.argv[3]) {
-    const mp4 = path.join(ROOT, 'diner-short.mp4');
+    const mp4 = path.join(ROOT, process.env.MP4 || 'diner-short.mp4');
     execFileSync('ffmpeg', ['-y', '-framerate', String(FPS), '-i', path.join(OUT, 'f%04d.png'), '-c:v', 'libx264', '-preset', 'slow', '-crf', '17', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', mp4], { stdio: 'inherit' });
     console.log('wrote', mp4);
   }
